@@ -401,7 +401,48 @@
 </div>
 <div class="log-body" id="logBody"></div>
 </div>
-<script>(function () {
+<script>var SYNC = (function () {
+var KEYS = ["heimtraining.studio", "heimtraining.draft2", "heimtraining.body", "heimtraining.acts", "heimtraining.plan", "heimtraining.sets", "heimtraining.v2"];
+var db = null, busy = {}, again = {}, timers = {};
+function ts(k, v) { try { if (v === undefined) return +localStorage.getItem(k + ".at") || 0; localStorage.setItem(k + ".at", String(v)); } catch (e) { return 0; } }
+function local(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+function note(t) { var m = document.getElementById("dataMsg"); if (m && !m.textContent) m.textContent = t; }
+function push(k) { // eine Schreibung je Dokument gleichzeitig
+if (busy[k]) { again[k] = true; return; }
+busy[k] = true;
+var fin = function () { busy[k] = false; if (again[k]) { again[k] = false; push(k); } };
+db.doc("store/" + k).set({ json: local(k), at: ts(k) }).then(fin, fin);
+}
+return {
+put: function (k) {
+if (KEYS.indexOf(k) < 0) return;
+ts(k, Date.now());
+if (db) { clearTimeout(timers[k]); timers[k] = setTimeout(function () { push(k); }, 600); }
+},
+boot: function (start) {
+var started = false, go = function () { if (!started) { started = true; start(); } };
+if (!(window.claude && window.claude.use)) return go();
+var timer = setTimeout(go, 8000);
+window.claude.use("db").then(function (d) {
+if (!d) { clearTimeout(timer); go(); return; }
+return Promise.all(KEYS.map(function (k) { return d.doc("store/" + k).get().then(function (snap) { return [k, snap.exists ? snap.data() : null]; }); })).then(function (res) {
+clearTimeout(timer);
+if (started) { note("Gespeicherte Daten kamen zu langsam: Artefakt neu öffnen. Bis dahin wird nur auf diesem Gerät gespeichert."); return; }
+db = d;
+res.forEach(function (r) {
+var k = r[0], b = r[1], at = b ? b.at || 0 : 0;
+if (b && at > ts(k)) { try { if (b.json == null) localStorage.removeItem(k); else localStorage.setItem(k, b.json); } catch (e) { /* egal */ } ts(k, at); }
+else if (local(k) != null && (!b || ts(k) > at)) { if (!ts(k)) ts(k, Date.now()); push(k); }
+});
+go();
+note("Wird automatisch in deinem Claude-Konto gespeichert, auf allen Geräten gleich.");
+});
+}).catch(function () { clearTimeout(timer); go(); });
+}
+};
+})();</script>
+
+<script>SYNC.boot(function () {
 "use strict";
 var L = { T: 66, UA: 36, FA: 34, TH: 46, SH: 46, R: 13, NECK: 6 };
 var rad = function (a) { return a * Math.PI / 180; };
@@ -1130,7 +1171,7 @@ return "8–15 Wdh.";
 function goalLong(ex) { return goalText(ex) + (ex.cat === "dehnen" ? (ex.dyn ? " – Bewegung langsam größer werden lassen." : " – nur so weit, dass es angenehm zieht.") : ex.hold ? "." : " – Satz beenden, wenn noch 1–3 saubere Wdh. gingen."); }
 function steps(ex) { return ex.text.match(/[^.!?]+[.!?]+/g) || [ex.text]; }
 function metaText(ex) { return LVL[ex.lvl] + " · " + (isStretch(ex) ? ex.gear : WT_N[wtOf(ex)]) + " · Ziel " + goalText(ex) + " · " + (ex.dyn ? "locker und zügig" : ex.hold ? "ruhig atmen" : "2 s hoch, 2 s runter") + (ex.side ? " · Signal zum Seitenwechsel" : ""); }
-function store(key, val) { try { if (val === undefined) { var v = localStorage.getItem(key); return v ? JSON.parse(v) : null; } localStorage.setItem(key, JSON.stringify(val)); } catch (e) { return null; } }
+function store(key, val) { try { if (val === undefined) { var v = localStorage.getItem(key); return v ? JSON.parse(v) : null; } localStorage.setItem(key, JSON.stringify(val)); SYNC.put(key); } catch (e) { return null; } }
 var known = {}; EX.forEach(function (ex) { known[ex.name] = true; });
 var RENAME = { "Schulterdrücken": "Schulterdrücken einarmig", "Seitheben": "Seitheben einarmig", "Vorgebeugtes Rudern": "Vorgebeugtes Rudern einarmig", "Trizeps-Kickbacks": "Trizeps-Kickback einarmig", "Bizeps-Curls": "Bizeps-Curls einarmig" };
 function fixNames(a) { var out = []; (a || []).forEach(function (n) { n = RENAME[n] || n; if (known[n] && out.indexOf(n) < 0) out.push(n); }); return out; }
@@ -3077,7 +3118,7 @@ var lastTab = "today"; try { lastTab = localStorage.getItem("heimtraining.tab") 
 showTab(lastTab);
 if (FACES) { var av = $("avatar"); av.src = FACES.c; av.hidden = false; }
 refresh();
-})();</script>
+});</script>
 <!-- APP -->
 <script>if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
 navigator.serviceWorker.register("sw.js").catch(function () {});
