@@ -1,0 +1,13 @@
+koerper.bin (3D-Körper)
+Lizenz: Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0)
+https://creativecommons.org/licenses/by-sa/4.0/
+
+Quelle: "Z-Anatomy - The libre 3D atlas of anatomy" (https://github.com/Z-Anatomy/Models-of-human-anatomy),
+based on "BodyParts3D, (c) The Database Center for Life Science" (CC BY 4.0).
+Bezogen über das npm-Paket @authorod/svitylo-3d-anatomy-data 1.2.0 (Aufbereitung: Svitylo 3D Anatomy Atlas).
+
+Änderungen: Auswahl der sichtbaren Muskeln, Knochen und Haut (Kopf, Hände, Füße), Sehnenplatten vor Rückenstrecker
+und geradem Bauchmuskel entfernt, Netze verschweißt und vereinfacht, Muskelgruppen der App und Knochengewichte ergänzt,
+in ein eigenes Binärformat gepackt.
+
+figur3d.js enthält three.js (c) three.js authors (MIT) und den meshoptimizer-Decoder (c) Arseny Kapoulkine (MIT).
